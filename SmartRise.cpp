@@ -2,46 +2,101 @@
 #include <SmartRise.hpp>
 #include <wifi_config.h>
 #include <pico/cyw43_arch.h> //CYW43 is the wireless chip of our picoW so its needed to access wireless functions
+#include "lwip/netif.h"      //these two are needed for knowing the pico ip
+#include "lwip/ip4_addr.h"
 
-SmartRise::SmartRise()
+constexpr uint32_t SDA_PIN = 4;
+constexpr uint32_t SCL_PIN = 5;
+constexpr uint32_t I2C_BAUDRATE = 400000;
+
+SmartRise::SmartRise() : counter(0), bus(i2c0, SDA_PIN, SCL_PIN, I2C_BAUDRATE), display(bus)
 {
-    counter = 0;
 }
+
 void SmartRise::initialise()
 {
+    gpio_init(BUTTON_PIN);
+    gpio_set_dir(BUTTON_PIN, GPIO_IN);
+    gpio_pull_down(BUTTON_PIN);
     printf("SmartRise initialized\n");
 
-    //init the chip thingy that does bluetotth and wifi
-    if(cyw43_arch_init())// initialize the wireless chip 0 success 1 failiue if(1) failed
+    // init the chip thingy that does bluetotth and wifi
+    if (cyw43_arch_init()) // initialize the wireless chip 0 success 1 failiue if(1) failed
     {
         printf("CYW43 init failed\n");
         return;
     }
 
-    cyw43_arch_enable_sta_mode();//this turns on wifi
+    currentMode = Mode::BEACON;
 
-    int result = cyw43_arch_wifi_connect_timeout_ms(
-        WIFI_SSID,
-        WIFI_PASSWORD,
-        CYW43_AUTH_WPA2_AES_PSK,
-        30000
-    );
-    if(result==0)
-    {
-        printf("Wifi connected to %s\n",WIFI_SSID);
-    }
-    else
-    {
-        printf("Wifi connection failed: %d\n",result);
-    }
-
-    beacon.startAdvertising();//this turns on bt advertisement
-    //scanner.initialise();
-    //scanner.startScan();
+    beacon.startAdvertising(); // this turns on bt advertisement
+    // scanner.initialise();
+    // scanner.startScan();
 }
 void SmartRise::update()
 {
     counter++;
-    printf("Counter: %d\n",counter);
-    //scanner.update();
+    // printf("Uptime: %d s\n",counter);
+    // scanner.update();
+    bool currentState = gpio_get(BUTTON_PIN);
+    if (currentState && !previousButtonState)
+    {
+        uint32_t now = to_ms_since_boot(get_absolute_time());
+        if (now - lastPressTime > 200)
+        {
+            lastPressTime = now;
+            switchMode();
+        }
+    }
+    previousButtonState = currentState;
+}
+void SmartRise::switchMode()
+{
+    if (currentMode == Mode::BEACON)
+    {
+        currentMode = Mode::SETUP;
+        displayMsg("SETUP");
+        printf("Switching to setup mode.\n");
+
+        cyw43_arch_enable_sta_mode(); // this turns on wifi
+        int result = cyw43_arch_wifi_connect_timeout_ms(
+            WIFI_SSID,
+            WIFI_PASSWORD,
+            CYW43_AUTH_WPA2_AES_PSK,
+            30000);
+        if (result == 0)
+        {
+            printf("Wifi connected to %s\n", WIFI_SSID);
+            const ip4_addr_t *ip = netif_ip4_addr(netif_default);
+            printf("Pico W IP: %s\n", ip4addr_ntoa(ip));
+        }
+        else
+        {
+            printf("Wifi connection failed: %d\n", result);
+            displayMsg("Failed to connect to admin wifi. Switching to Beacon mode.");
+            switchMode();
+        }
+    }
+    else
+    { 
+        currentMode = Mode::BEACON;
+        printf("Switching to beacon mode.\n");
+        displayMsg("BEACON");
+        httpServer.stop();
+        cyw43_arch_disable_sta_mode();
+        beacon.startAdvertising(); // this turns on bt advertisement
+    }
+}
+
+void SmartRise::displayMsg(const std::string &msg)
+{
+    display.clear();
+
+    display.draw_text(0, 0, "SmartRise");
+    display.draw_text(0, 2, msg);
+
+    if (!display.show())
+    {
+        printf("OLED update failed\n");
+    }
 }

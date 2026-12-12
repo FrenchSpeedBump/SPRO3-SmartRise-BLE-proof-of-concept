@@ -38,6 +38,9 @@ pico_sdk_init()
 add_executable(SmartRise_POC SmartRise_POC.cpp 
                 SmartRise.cpp
                 Beacon.cpp
+                HttpServer.cpp
+                oled/i2c_bus.cpp
+                oled/ssd1306.cpp
 )
 
 pico_set_program_name(SmartRise_POC "SmartRise_POC")
@@ -52,11 +55,13 @@ target_link_libraries(SmartRise_POC
         pico_stdlib
         pico_btstack_ble
         pico_btstack_cyw43
-        pico_cyw43_arch_lwip_threadsafe_background)
+        pico_cyw43_arch_lwip_threadsafe_background
+        hardware_i2c)
 
 # Add the standard include files to the build
 target_include_directories(SmartRise_POC PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
+        ${CMAKE_CURRENT_LIST_DIR}/oled
 )
 
 # Add any user requested libraries
