@@ -26,13 +26,13 @@ void SmartRise::initialise()
         CYW43_AUTH_WPA2_AES_PSK,
         30000
     );
-    if(result!=0)
+    if(result==0)
     {
-        printf("Wifi connection failed: %d\n",result);
+        printf("Wifi connected to %s\n",WIFI_SSID);
     }
     else
     {
-        printf("Wifi connected to %s\n",WIFI_SSID);
+        printf("Wifi connection failed: %d\n",result);
     }
 
     beacon.startAdvertising();//this turns on bt advertisement
