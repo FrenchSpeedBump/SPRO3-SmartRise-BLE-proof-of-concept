@@ -1,6 +1,7 @@
 build
 !.vscode/*
 build/
+wifi_config.h
 *.uf2
 *.elf
 *.bin

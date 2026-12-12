@@ -23,14 +23,14 @@ static void packet_handler(uint8_t packetType, uint16_t channel, uint8_t *packet
         {
             return;
         }
-        printf("Bluetooth ready\n");
+        printf("Bluetooth readyd\n");
         bd_addr_t null_addr;//storage for bt address
         memset(null_addr, 0, 6);//fill 6 bytes(bt address size) with 0
 
         gap_advertisements_set_params( // how often and how we advertise
-            0x0030,                    // minimum interval ~ 0.30ms
-            0x0030,                    // maximum interval => very frequent
-            0x03,                         // Advertising type - 0=Connectable undirected advertising 0x03=
+            0x00A0,                    // minimum interval ~ 0.30ms
+            0x0140,                    // maximum interval => very frequent
+            0x03,                         // Advertising type - 0=Connectable undirected advertising 0x03=nonconectable 
             0,                         // Address Type - 0 - Use public address.
             null_addr,                 // Target address - broadcast to everybody(no specific target)
             0x07,                      // Channel map(0b111) - use all 3 advertising channels
@@ -42,25 +42,28 @@ static void packet_handler(uint8_t packetType, uint16_t channel, uint8_t *packet
         {
             0x02, BLUETOOTH_DATA_TYPE_FLAGS, 0x06, // 2 bytes follow 1 byte type 1 byte value , Flags field, 0x06 ~ Generally discoverable and BLE only
 
-            0x0A, BLUETOOTH_DATA_TYPE_COMPLETE_LOCAL_NAME, // device name 1 for type 9 for name
-            'S', 'm', 'a', 'r', 't', 'R', 'i', 's', 'e'
+            0x0E, BLUETOOTH_DATA_TYPE_COMPLETE_LOCAL_NAME, // device name 1 for type 9 for name
+            'S', 'm', 'a', 'r', 't', 'R', 'i', 's', 'e','_','1','_','1'
         };
 
         //ibeacon
         static const uint8_t adv_data[] =
         {
             // Flags
-            0x02,BLUETOOTH_DATA_TYPE_FLAGS,0x06,
+            0x02,0x01,0x06,
+
+            // Complete Local Name | !!!!!will make ble packet too large - will not be ibeacon 
+            //0x0A, 0x09,
+            //'S','m','a','r','t','R','i','s','e',
 
             // Manufacturer Specific Data
-            0x1A,BLUETOOTH_DATA_TYPE_MANUFACTURER_SPECIFIC_DATA,
+            0x1A,0xFF,
 
             // Apple Company ID (0x004C)
             0x4C, 0x00,
 
             // iBeacon Type
-            0x02,
-            0x15,
+            0x02,0x15,
 
             // UUID
             0x12,0x34,0x56,0x78,
@@ -78,7 +81,7 @@ static void packet_handler(uint8_t packetType, uint16_t channel, uint8_t *packet
             // Measured Power
             0xC5
         };
-        gap_advertisements_set_data(sizeof(adv_data), (uint8_t *)adv_data); // supplying advertisment data ~ this is what we advertise
+        gap_advertisements_set_data(sizeof(adv_data2), (uint8_t *)adv_data2); // supplying advertisment data ~ this is what we advertise
 
         gap_advertisements_enable(1); // enable advertising
 
@@ -90,11 +93,6 @@ static void packet_handler(uint8_t packetType, uint16_t channel, uint8_t *packet
 
 void Beacon::startAdvertising()
 {
-    if (cyw43_arch_init()) // initialize the wireless chip 0 success 1 failiue if(1) failed
-    {
-        printf("CYW43 init failed\n");
-        return;
-    }
     l2cap_init(); // Logical Link Control and Adaptation Protocol - BT transport layer
     sm_init();    // security manager - for bonding,pairing and encryption - no pairing but bt stack expects it
 

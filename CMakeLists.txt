@@ -52,7 +52,7 @@ target_link_libraries(SmartRise_POC
         pico_stdlib
         pico_btstack_ble
         pico_btstack_cyw43
-        pico_cyw43_arch_none)
+        pico_cyw43_arch_lwip_threadsafe_background)
 
 # Add the standard include files to the build
 target_include_directories(SmartRise_POC PRIVATE
