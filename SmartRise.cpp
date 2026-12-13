@@ -28,14 +28,15 @@ void SmartRise::initialise()
     }
 
     currentMode = Mode::BEACON;
-
+    BeaconConfig config=ConfigStorage::load();
+    displayMsg("BEACON","SmartRise_"+std::to_string(config.major)+"_"+std::to_string(config.minor),":)");
     beacon.startAdvertising(); // this turns on bt advertisement
     // scanner.initialise();
     // scanner.startScan();
 }
 void SmartRise::update()
 {
-    counter++;
+    //counter++;
     // printf("Uptime: %d s\n",counter);
     // scanner.update();
     if (currentMode == Mode::SETUP)
@@ -50,12 +51,12 @@ void SmartRise::update()
             if (ConfigStorage::save(config))
             {
                 printf("Configuration saved!\n");
-                displayMsg("CONFIG SAVED");
+                displayMsg("CONFIG SAVED","","8D");
             }
             else
             {
                 printf("Configuration save failed!\n");
-                displayMsg("SAVE FAILED");
+                displayMsg("SAVE FAILED","",":D");
             }
         }
     }
@@ -76,7 +77,7 @@ void SmartRise::switchMode()
     if (currentMode == Mode::BEACON)
     {
         currentMode = Mode::SETUP;
-        displayMsg("SETUP");
+        displayMsg("SETUP","Connecting to WIFI",":|");
         printf("Switching to setup mode.\n");
 
         cyw43_arch_enable_sta_mode(); // this turns on wifi
@@ -89,12 +90,14 @@ void SmartRise::switchMode()
         {
             printf("Wifi connected to %s\n", WIFI_SSID);
             const ip4_addr_t *ip = netif_ip4_addr(netif_default);
-            printf("Pico W IP: %s\n", ip4addr_ntoa(ip));
+            std::string ipAddress=ip4addr_ntoa(ip);
+            printf("Pico W IP: %s\n", ipAddress.c_str());
+            displayMsg("SETUP","Pico listening on:",ipAddress+":80");
         }
         else
         {
             printf("Wifi connection failed: %d\n", result);
-            displayMsg("Failed to connect to admin wifi. Switching to Beacon mode.");
+            displayMsg("Failed to connect to admin wifi.","Switching to Beacon mode.",":0");
             switchMode();
         }
     }
@@ -102,19 +105,22 @@ void SmartRise::switchMode()
     {
         currentMode = Mode::BEACON;
         printf("Switching to beacon mode.\n");
-        displayMsg("BEACON");
+        BeaconConfig config=ConfigStorage::load();
+        displayMsg("BEACON","SmartRise_"+std::to_string(config.major)+"_"+std::to_string(config.minor),":)");
         httpServer.stop();
         cyw43_arch_disable_sta_mode();
         beacon.startAdvertising(); // this turns on bt advertisement
     }
 }
 
-void SmartRise::displayMsg(const std::string &msg)
+void SmartRise::displayMsg(const std::string &msg,const std::string& info,const std::string& detail)
 {
     display.clear();
 
     display.draw_text(0, 0, "SmartRise");
     display.draw_text(0, 2, msg);
+    display.draw_text(0, 4, info);
+    display.draw_text(0, 6, detail);
 
     if (!display.show())
     {

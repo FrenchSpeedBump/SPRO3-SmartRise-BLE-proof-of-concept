@@ -34,5 +34,5 @@ public:
     void initialise();
     void update();
     void switchMode();
-    void displayMsg(const std::string& msg);
+    void displayMsg(const std::string& msg,const std::string& info,const std::string& detail);
 };

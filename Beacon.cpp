@@ -3,6 +3,9 @@
 #include "pico/btstack_cyw43.h"//guidecode between btstack and our cyw43chip
 #include "btstack.h" //main bt stack header - core bt functionality
 #include <cstdint>//for uint8_t
+#include <cstdio>
+#include <cstring>
+#include "storage/ConfigStorage.hpp"
 
 
 Beacon::Beacon()
@@ -23,7 +26,11 @@ static void packet_handler(uint8_t packetType, uint16_t channel, uint8_t *packet
         {
             return;
         }
-        printf("Bluetooth readyd\n");
+        printf("Bluetooth ready :0\n");
+        BeaconConfig config = ConfigStorage::load();//load major/minor -> its in config
+        printf("Loaded Major: %u\n", config.major);
+        printf("Loaded Minor: %u\n", config.minor);
+
         bd_addr_t null_addr;//storage for bt address
         memset(null_addr, 0, 6);//fill 6 bytes(bt address size) with 0
 
@@ -37,6 +44,30 @@ static void packet_handler(uint8_t packetType, uint16_t channel, uint8_t *packet
             0x00                       // Filter Policy - Accept everyone
         );
         
+        char beaconName[27];
+
+        int nameLength =snprintf(beaconName,sizeof(beaconName),"SmartRise_%u_%u",config.major,config.minor);
+
+        if(nameLength<0 || nameLength>26)
+        {
+            printf("Beacon name length is problem\n");
+            return;
+        }
+
+        uint8_t adv_data[31];
+
+        //ble flags
+        adv_data[0]=0x02;
+        adv_data[1]=BLUETOOTH_DATA_TYPE_FLAGS;
+        adv_data[2]=0x06;
+
+        //name
+        adv_data[3]= static_cast<uint8_t>(nameLength+1);
+        adv_data[4]=BLUETOOTH_DATA_TYPE_COMPLETE_LOCAL_NAME;
+
+        memcpy(&adv_data[5],beaconName,nameLength);
+
+        /*static ble
         //simple ble
         static const uint8_t adv_data2[] =//packet the phone sees
         {
@@ -45,7 +76,8 @@ static void packet_handler(uint8_t packetType, uint16_t channel, uint8_t *packet
             0x0E, BLUETOOTH_DATA_TYPE_COMPLETE_LOCAL_NAME, // device name 1 for type 9 for name
             'S', 'm', 'a', 'r', 't', 'R', 'i', 's', 'e','_','1','_','1'
         };
-
+        */
+        /*ibeacon
         //ibeacon
         static const uint8_t adv_data[] =
         {
@@ -80,8 +112,8 @@ static void packet_handler(uint8_t packetType, uint16_t channel, uint8_t *packet
 
             // Measured Power
             0xC5
-        };
-        gap_advertisements_set_data(sizeof(adv_data2), (uint8_t *)adv_data2); // supplying advertisment data ~ this is what we advertise
+        };*/
+        gap_advertisements_set_data(sizeof(adv_data), (uint8_t *)adv_data); // supplying advertisment data ~ this is what we advertise
 
         gap_advertisements_enable(1); // enable advertising
 

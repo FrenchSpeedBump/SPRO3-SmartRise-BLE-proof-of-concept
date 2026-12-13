@@ -41,6 +41,7 @@ add_executable(SmartRise_POC SmartRise_POC.cpp
                 HttpServer.cpp
                 oled/i2c_bus.cpp
                 oled/ssd1306.cpp
+                storage/ConfigStorage.cpp
 )
 
 pico_set_program_name(SmartRise_POC "SmartRise_POC")
