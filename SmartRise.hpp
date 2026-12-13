@@ -4,6 +4,7 @@
 #include <string.h>
 #include "Beacon.hpp"
 #include "HttpServer.hpp"
+#include "storage/ConfigStorage.hpp"
 #include "i2c_bus.h"
 #include "ssd1306.h"
 #include "pico/stdlib.h"

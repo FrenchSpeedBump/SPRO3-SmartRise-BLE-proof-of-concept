@@ -38,6 +38,27 @@ void SmartRise::update()
     counter++;
     // printf("Uptime: %d s\n",counter);
     // scanner.update();
+    if (currentMode == Mode::SETUP)
+    {
+        BeaconConfig config;
+
+        if (httpServer.getPendingConfig(config))
+        {
+            printf("Saving Major: %u\n", config.major);
+            printf("Saving Minor: %u\n", config.minor);
+
+            if (ConfigStorage::save(config))
+            {
+                printf("Configuration saved!\n");
+                displayMsg("CONFIG SAVED");
+            }
+            else
+            {
+                printf("Configuration save failed!\n");
+                displayMsg("SAVE FAILED");
+            }
+        }
+    }
     bool currentState = gpio_get(BUTTON_PIN);
     if (currentState && !previousButtonState)
     {
@@ -78,7 +99,7 @@ void SmartRise::switchMode()
         }
     }
     else
-    { 
+    {
         currentMode = Mode::BEACON;
         printf("Switching to beacon mode.\n");
         displayMsg("BEACON");
