@@ -77,6 +77,7 @@ void SmartRise::switchMode()
     if (currentMode == Mode::BEACON)
     {
         currentMode = Mode::SETUP;
+        beacon.stopAdvertising();
         displayMsg("SETUP","Connecting to WIFI",":|");
         printf("Switching to setup mode.\n");
 
@@ -91,8 +92,18 @@ void SmartRise::switchMode()
             printf("Wifi connected to %s\n", WIFI_SSID);
             const ip4_addr_t *ip = netif_ip4_addr(netif_default);
             std::string ipAddress=ip4addr_ntoa(ip);
-            printf("Pico W IP: %s\n", ipAddress.c_str());
-            displayMsg("SETUP","Pico listening on:",ipAddress+":80");
+            if(httpServer.start())
+            {
+                printf("Pico W IP: %s\n", ipAddress.c_str());
+                displayMsg("SETUP","Pico listening on:",ipAddress+":80");
+            }
+            else
+            {
+                printf("HTTP Server start failed.");
+                displayMsg("SETUP","HTTP server failed:","to start @:(");
+                switchMode();
+            }
+            
         }
         else
         {

@@ -3,6 +3,9 @@
 #include <stdio.h>
 #include <string.h>
 
+static char requestBuffer[1024] = {0};
+static size_t requestLength = 0;
+
 bool HttpServer::start(uint16_t port) // starts our http server
 {
     if (listener != nullptr)
@@ -50,56 +53,93 @@ err_t HttpServer::onAccept(void *arg, tcp_pcb *client, err_t err)
     return ERR_OK;
 }
 
-err_t HttpServer::onReceive(void *arg, tcp_pcb *client, pbuf *data, err_t err) // pbuff = packet buffer(major,minor)
+err_t HttpServer::onReceive(void *arg, tcp_pcb *client, pbuf *data, err_t err)
 {
     if (data == nullptr)
     {
+        requestLength = 0;
         tcp_close(client);
         return ERR_OK;
     }
-    char buffer[128] = {0};        // receive http request
-    size_t length = data->tot_len; // get lewngth of data
-    if (length >= sizeof(buffer))
+
+    if (data->tot_len >= sizeof(requestBuffer) - requestLength)
     {
-        length = sizeof(buffer) - 1;
+        requestLength = 0;
+        pbuf_free(data);
+        tcp_abort(client);
+        return ERR_ABRT;
     }
-    pbuf_copy_partial(data, buffer, length, 0); // copy from lwip pbuff to char
+
+    pbuf_copy_partial(
+        data,
+        requestBuffer + requestLength,
+        data->tot_len,
+        0);
+
+    requestLength += data->tot_len;
+    requestBuffer[requestLength] = '\0';
+
     tcp_recved(client, data->tot_len);
-    pbuf_free(data); // relese reff to pbuf
+    pbuf_free(data);
+
+    char *body = strstr(requestBuffer, "\r\n\r\n");
+
+    if (body == nullptr)
+    {
+        return ERR_OK;
+    }
+
+    body += 4;
+    char *contentLengthHeader = strstr(requestBuffer, "Content-Length:");
+
+    if (contentLengthHeader == nullptr || contentLengthHeader >= body)
+    {
+        return ERR_OK;
+    }
+
+    int contentLength = 0;
+
+    if ((sscanf(contentLengthHeader, "Content-Length: %d", &contentLength) != 1) || contentLength <= 0)
+    {
+        return ERR_OK;
+    }
+    size_t bodyLength = requestLength - (body - requestBuffer);
+
+    if (bodyLength < static_cast<size_t>(contentLength))
+    {
+        return ERR_OK;
+    }
 
     int major, minor;
-    char *body = strstr(buffer, "\r\n\r\n");
 
-    if (body != nullptr)
+    if (sscanf(body, "%d,%d", &major, &minor) == 2)
     {
-        body += 4;
-        if (sscanf(body, "%d,%d", &major, &minor) == 2)
+        if (major >= 0 && major <= 65535 && minor >= 0 && minor <= 65535)
         {
-            if ((major >= 0 && major <= UINT16_MAX) && (minor >= 0 && minor <= UINT16_MAX))
+            printf("Received major: %d\n", major);
+            printf("Received minor: %d\n", minor);
+            HttpServer *server = static_cast<HttpServer *>(arg);
+            if (server != nullptr)
             {
-                printf("Received major: %d\n", major);
-                printf("Received minor: %d\n", minor);
-
-                HttpServer *server = static_cast<HttpServer *>(arg);
-
-                if (server != nullptr)
-                {
-                    server->pendingConfig = {static_cast<uint16_t>(major),static_cast<uint16_t>(minor)};
-                    server->configPending = true;
-                }
+                server->pendingConfig = {static_cast<uint16_t>(major), static_cast<uint16_t>(minor)};
+                server->configPending = true;
             }
         }
     }
 
-    const char *response = "HTTP/1.1 200 OK\r\n"
-                           "Content-Length: 2\r\n"
-                           "Connection: close\r\n"
-                           "\r\n"
-                           "OK"; // http response
+    const char *response =
+        "HTTP/1.1 200 OK\r\n"
+        "Access-Control-Allow-Origin: http://localhost:5173\r\n"
+        "Content-Length: 2\r\n"
+        "Connection: close\r\n"
+        "\r\n"
+        "OK";
 
-    tcp_write(client, response, strlen(response), TCP_WRITE_FLAG_COPY); // que resoibse
-    tcp_output(client);                                                 // transmit queued data
-    tcp_close(client);                                                  // close gracefully connection
+    tcp_write(client, response, strlen(response), TCP_WRITE_FLAG_COPY);
+    tcp_output(client);
+    tcp_close(client);
+
+    requestLength = 0;
 
     return ERR_OK;
 }
@@ -125,7 +165,7 @@ void HttpServer::stop()
     cyw43_arch_lwip_end();
 }
 
-bool HttpServer::getPendingConfig(BeaconConfig& config)
+bool HttpServer::getPendingConfig(BeaconConfig &config)
 {
     cyw43_arch_lwip_begin();
 
